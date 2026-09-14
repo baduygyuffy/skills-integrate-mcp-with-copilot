@@ -1,18 +1,22 @@
-"""
-High School Management System API
+"""FastAPI service with an authenticated TradingView webhook receiver."""
 
-A super simple FastAPI application that allows students to view and sign up
-for extracurricular activities at Mergington High School.
-"""
-
-from fastapi import FastAPI, HTTPException
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+import hmac
+import json
+import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
-app = FastAPI(title="Mergington High School API",
-              description="API for viewing and signing up for extracurricular activities")
+from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.staticfiles import StaticFiles
+
+logger = logging.getLogger("tradingview")
+
+app = FastAPI(
+    title="TradingView Webhook API",
+    description="Authenticated TradingView alert receiver with example activity endpoints",
+)
 
 # Mount the static files directory
 current_dir = Path(__file__).parent
@@ -80,7 +84,70 @@ activities = {
 
 @app.get("/")
 def root():
-    return RedirectResponse(url="/static/index.html")
+    return {
+        "service": "TradingView webhook receiver",
+        "status": "ok",
+        "documentation": "/docs",
+    }
+
+
+@app.get("/health")
+def health():
+    """Health check used by Railway and external uptime monitors."""
+    return {"status": "ok"}
+
+
+@app.post("/webhook/tradingview/{secret}")
+async def tradingview_webhook(secret: str, request: Request):
+    """Receive an authenticated TradingView alert without placing a trade.
+
+    TradingView does not support custom authentication headers for webhooks, so
+    the shared secret is part of the webhook URL. The service only acknowledges
+    and logs basic alert metadata; order execution must be added explicitly.
+    """
+    expected_secret = os.getenv("TRADINGVIEW_WEBHOOK_SECRET")
+    if not expected_secret:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="TradingView webhook is not configured",
+        )
+
+    if not hmac.compare_digest(secret, expected_secret):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook secret",
+        )
+
+    body = await request.body()
+    if len(body) > 64 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Webhook payload is too large",
+        )
+
+    try:
+        payload = json.loads(body) if body else {}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        payload = {"message": body.decode("utf-8", errors="replace")}
+
+    if not isinstance(payload, dict):
+        payload = {"data": payload}
+
+    alert_id = str(uuid4())
+    received_at = datetime.now(timezone.utc).isoformat()
+    logger.info(
+        "TradingView alert received id=%s symbol=%s action=%s price=%s",
+        alert_id,
+        payload.get("symbol", "unknown"),
+        payload.get("action", "unknown"),
+        payload.get("price", "unknown"),
+    )
+
+    return {
+        "status": "received",
+        "alert_id": alert_id,
+        "received_at": received_at,
+    }
 
 
 @app.get("/activities")
