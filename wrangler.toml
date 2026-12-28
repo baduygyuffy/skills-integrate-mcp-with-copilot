@@ -1,0 +1,7 @@
+name = "bader-tv-bridge"
+main = "src/index.js"
+compatibility_date = "2026-12-28"
+
+[vars]
+GITHUB_OWNER = "Bader6188"
+GITHUB_REPO = "bader-alerts"

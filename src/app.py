@@ -9,9 +9,12 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger("tradingview")
+
+received_alerts = []
 
 app = FastAPI(
     title="TradingView Webhook API",
@@ -84,17 +87,22 @@ activities = {
 
 @app.get("/")
 def root():
-    return {
-        "service": "TradingView webhook receiver",
-        "status": "ok",
-        "documentation": "/docs",
-    }
+    """Serve the trading dashboard."""
+    return FileResponse(current_dir / "static" / "index.html")
 
 
 @app.get("/health")
 def health():
     """Health check used by Railway and external uptime monitors."""
     return {"status": "ok"}
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return FileResponse(
+        current_dir / "static" / "favicon.svg",
+        media_type="image/svg+xml",
+    )
 
 
 @app.post("/webhook/tradingview/{secret}")
@@ -143,10 +151,44 @@ async def tradingview_webhook(secret: str, request: Request):
         payload.get("price", "unknown"),
     )
 
+    received_alerts.append(
+        {
+            "alert_id": alert_id,
+            "received_at": received_at,
+            "symbol": payload.get("symbol", "unknown"),
+            "action": payload.get("action", "unknown"),
+            "price": payload.get("price", "unknown"),
+        }
+    )
+    if len(received_alerts) > 100:
+        del received_alerts[:-100]
+
     return {
         "status": "received",
         "alert_id": alert_id,
         "received_at": received_at,
+    }
+
+
+@app.get("/api/alerts")
+def get_tradingview_alerts():
+    """Return the most recent in-memory alerts for the dashboard."""
+    return {
+        "count": len(received_alerts),
+        "alerts": list(reversed(received_alerts)),
+    }
+
+
+@app.get("/api/tradingview/status")
+def get_tradingview_status():
+    """Return whether webhook receiving is configured without exposing the secret."""
+    return {
+        "configured": bool(os.getenv("TRADINGVIEW_WEBHOOK_SECRET")),
+        "alert_count": len(received_alerts),
+        "chart_url": os.getenv(
+            "TRADINGVIEW_CHART_URL",
+            "https://www.tradingview.com/chart/Pl1kRTvi/",
+        ),
     }
 
 
