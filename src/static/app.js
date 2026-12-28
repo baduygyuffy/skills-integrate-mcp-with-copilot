@@ -350,6 +350,8 @@ async function loadTradingViewStatus() {
     const indicator = document.querySelector(".status-right");
     indicator.textContent = status.configured ? "TradingView متصل" : "TradingView غير مهيأ";
     indicator.style.color = status.configured ? "var(--green)" : "var(--yellow)";
+    const chartLink = document.getElementById("tradingViewLink");
+    if (status.chart_url) chartLink.href = status.chart_url;
   } catch (_) {}
 }
 

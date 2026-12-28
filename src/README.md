@@ -41,6 +41,9 @@ GET /api/tradingview/status
 The dashboard refreshes alert data every five seconds and shows the latest
 messages in the TradingView alerts panel.
 
+Set `TRADINGVIEW_CHART_URL` in Railway to open the desired TradingView chart
+from the dashboard button. The supplied chart is used by default.
+
 Health check: `GET /health`
 
 ## Features

@@ -185,6 +185,10 @@ def get_tradingview_status():
     return {
         "configured": bool(os.getenv("TRADINGVIEW_WEBHOOK_SECRET")),
         "alert_count": len(received_alerts),
+        "chart_url": os.getenv(
+            "TRADINGVIEW_CHART_URL",
+            "https://ar.tradingview.com/chart/PdDFBH9j/",
+        ),
     }
 
 

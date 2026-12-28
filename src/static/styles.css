@@ -134,6 +134,10 @@ button {
 }
 
 .publish-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   height: 28px;
   min-width: 58px;
   border: 0;
