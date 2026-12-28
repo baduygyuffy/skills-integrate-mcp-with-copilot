@@ -187,7 +187,7 @@ def get_tradingview_status():
         "alert_count": len(received_alerts),
         "chart_url": os.getenv(
             "TRADINGVIEW_CHART_URL",
-            "https://ar.tradingview.com/chart/PdDFBH9j/",
+            "https://www.tradingview.com/chart/Pl1kRTvi/",
         ),
     }
 
