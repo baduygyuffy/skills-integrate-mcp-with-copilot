@@ -31,6 +31,16 @@ Use valid JSON as the alert message, for example:
 The webhook validates the secret and records basic metadata in Railway logs. It
 does not place trades or connect to a brokerage account.
 
+Received alerts are available to the dashboard through:
+
+```text
+GET /api/alerts
+GET /api/tradingview/status
+```
+
+The dashboard refreshes alert data every five seconds and shows the latest
+messages in the TradingView alerts panel.
+
 Health check: `GET /health`
 
 ## Features

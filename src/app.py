@@ -179,6 +179,15 @@ def get_tradingview_alerts():
     }
 
 
+@app.get("/api/tradingview/status")
+def get_tradingview_status():
+    """Return whether webhook receiving is configured without exposing the secret."""
+    return {
+        "configured": bool(os.getenv("TRADINGVIEW_WEBHOOK_SECRET")),
+        "alert_count": len(received_alerts),
+    }
+
+
 @app.get("/activities")
 def get_activities():
     return activities

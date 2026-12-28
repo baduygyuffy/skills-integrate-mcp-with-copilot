@@ -303,11 +303,54 @@ async function loadAlertCount() {
   try {
     const response = await fetch("/api/alerts");
     if (!response.ok) return;
-    const alerts = await response.json();
-    document.getElementById("alertCount").textContent = String(alerts.count);
+    const data = await response.json();
+    document.getElementById("alertCount").textContent = String(data.count);
+    renderAlertFeed(data.alerts);
   } catch (_) {
     document.getElementById("alertCount").textContent = "0";
   }
+}
+
+function renderAlertFeed(alerts) {
+  const list = document.getElementById("alertList");
+  if (!alerts.length) {
+    list.innerHTML = '<div class="alert-empty">لا توجد تنبيهات بعد</div>';
+    return;
+  }
+
+  list.innerHTML = alerts
+    .slice(0, 20)
+    .map((alert) => {
+      const action = String(alert.action || "unknown").toLowerCase();
+      const actionClass = action === "buy" ? "buy" : action === "sell" ? "sell" : "";
+      const received = alert.received_at
+        ? new Date(alert.received_at).toLocaleString("ar-SA")
+        : "وقت غير معروف";
+      return `
+        <article class="alert-item">
+          <strong>${escapeHtml(alert.symbol)}</strong>
+          <span class="alert-action ${actionClass}">${escapeHtml(action)} · ${escapeHtml(alert.price)}</span>
+          <time>${escapeHtml(received)}</time>
+        </article>`;
+    })
+    .join("");
+}
+
+function escapeHtml(value) {
+  const span = document.createElement("span");
+  span.textContent = String(value ?? "");
+  return span.innerHTML;
+}
+
+async function loadTradingViewStatus() {
+  try {
+    const response = await fetch("/api/tradingview/status");
+    if (!response.ok) return;
+    const status = await response.json();
+    const indicator = document.querySelector(".status-right");
+    indicator.textContent = status.configured ? "TradingView متصل" : "TradingView غير مهيأ";
+    indicator.style.color = status.configured ? "var(--green)" : "var(--yellow)";
+  } catch (_) {}
 }
 
 document.getElementById("watchlistSearch").addEventListener("click", () => {
@@ -360,8 +403,22 @@ document.getElementById("searchButton").addEventListener("click", () => {
   document.getElementById("symbolSearch").focus();
 });
 
+document.getElementById("alertsStatus").addEventListener("click", () => {
+  document.getElementById("alertPanel").classList.toggle("hidden");
+  loadAlertCount();
+});
+
+document.getElementById("closeAlerts").addEventListener("click", () => {
+  document.getElementById("alertPanel").classList.add("hidden");
+});
+
 window.addEventListener("resize", drawChart);
 renderWatchlist();
 updateActiveMarket();
 drawChart();
 loadAlertCount();
+loadTradingViewStatus();
+window.setInterval(() => {
+  loadAlertCount();
+  loadTradingViewStatus();
+}, 5000);
